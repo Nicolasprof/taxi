@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Grand Theater Hotel - Rio Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background-color: #2c3e50; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; touch-action: none; }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+        }
+
+        .hud-top {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            padding: 20px; pointer-events: auto;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+        }
+
+        .money-box {
+            background: linear-gradient(135deg, #16a34a, #15803d); color: #fde047;
+            padding: 10px 25px; border-radius: 12px; font-size: 28px; font-weight: 800;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 2px solid #86efac;
+            display: flex; align-items: center; gap: 10px; text-shadow: 1px 1px 0 #000;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none;
+            padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: transform 0.1s, filter 0.2s;
+            pointer-events: auto; border: 1px solid rgba(255,255,255,0.3);
+        }
+        .btn:hover { filter: brightness(1.1); } .btn:active { transform: scale(0.95); }
+        .btn-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+        .btn-yellow { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+
+        #shop-modal {
+            display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #fff; width: 600px; max-width: 90%; height: 500px; border-radius: 16px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7); padding: 0; pointer-events: auto;
+            z-index: 100; overflow: hidden; border: 4px solid #1e1b4b; flex-direction: column; 
+        }
+
+        .shop-header {
+            background: #1e1b4b; color: white; padding: 15px 20px; display: flex; justify-content: space-between;
+            align-items: center; flex-shrink: 0; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10;
+        }
+
+        .shop-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px;
+            padding: 15px; overflow-y: auto; background: #f3f4f6; flex-grow: 1;
+        }
+
+        .shop-item {
+            background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px;
+            text-align: center; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column;
+            justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.05); height: 190px;
+        }
+        .shop-item:hover { border-color: #3b82f6; transform: translateY(-3px); box-shadow: 0 8px 12px rgba(0,0,0,0.1); }
+        .shop-item.owned { border-color: #10b981; background-color: #f0fdf4; }
+        .shop-item.equipped { border: 3px solid #f59e0b; background-color: #fffbeb; transform: scale(1.02); }
+
+        .shop-item .icon-container { 
+            width: 100%; height: 90px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center;
+            background: #f9fafb; border-radius: 6px; 
+        }
+        .shop-item svg { width: 60px; height: 60px; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.2)); }
+
+        .equip-btn { background: #3b82f6; color: white; border: none; padding: 5px; border-radius: 4px; font-weight: bold; font-size: 12px; margin-top: 5px; }
+        .equipped-label { color: #d97706; font-weight: bold; font-size: 12px; margin-top: 5px; }
+
+        .zoom-controls {
+            position: absolute; bottom: 30px; right: 140px; display: flex; gap: 10px;
+            pointer-events: auto; background: rgba(0,0,0,0.5); padding: 5px; border-radius: 10px; align-items: center;
+        }
+        .zoom-btn {
+            width: 40px; height: 40px; background: white; border: 2px solid #ccc; border-radius: 50%;
+            font-size: 24px; font-weight: bold; color: #333; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: all 0.1s;
+        }
+        .zoom-btn:hover { background: #f0f0f0; transform: scale(1.1); }
+
+        .save-controls { position: absolute; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
+        .save-controls .btn { padding: 8px 16px; font-size: 14px; }
+
+        #file-input, #json-input { display: none; }
+
+        .floating-text {
+            position: absolute; pointer-events: none; font-weight: 900;
+            text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; animation: floatUp 3s forwards; z-index: 100;
+            white-space: nowrap; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 5px 10px; border-radius: 5px; background: rgba(0,0,0,0.5);
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            10% { transform: translateY(-10px) scale(1.1); opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translateY(-100px) scale(1); opacity: 0; }
+        }
+
+        .instructions {
+            position: absolute; bottom: 20px; left: 20px; color: rgba(255,255,255,0.7); font-size: 14px;
+            background: rgba(0,0,0,0.5); padding: 5px 10px; border-radius: 5px;
+        }
+    </style>
+  </head>
+  <body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+      <div class="hud-top">
+        <div class="flex flex-col gap-2">
+          <button class="btn btn-purple" onclick="document.getElementById('file-input').click()">📄 Importar Clientes (PDFs)</button>
+          <div class="text-xs text-white font-bold text-shadow-sm">Clique em qualquer cliente da fila</div>
+          <input type="file" id="file-input" multiple accept=".pdf" onchange="handleFiles(this.files)" />
+        </div>
+
+        <div class="money-box">
+          <span>R$</span>
+          <span id="money-display">0,00</span>
+        </div>
+
+        <button class="btn btn-yellow" onclick="openShop()">🛍️ LOJA & INVENTÁRIO</button>
+      </div>
+
+      <div class="zoom-controls">
+        <div class="text-white font-bold mr-2 text-sm">ZOOM</div>
+        <button class="zoom-btn" onclick="zoomOut()">−</button>
+        <button class="zoom-btn" onclick="zoomIn()">+</button>
+      </div>
+
+      <div class="instructions">
+        <b>Roda do Mouse:</b> Mover Câmera • <b>Setas ↑/↓:</b> Zoom
+      </div>
+
+      <div class="save-controls">
+        <button class="btn" onclick="saveGameJSON()">💾 Salvar</button>
+        <button class="btn" onclick="document.getElementById('json-input').click()">📂 Carregar</button>
+        <input type="file" id="json-input" accept=".json" onchange="loadGameJSON(this.files)" />
+      </div>
+    </div>
+
+    <div id="shop-modal">
+      <div class="shop-header">
+        <h2 class="text-xl font-bold">💎 SEU INVENTÁRIO</h2>
+        <button
+          class="text-white font-bold text-2xl hover:text-red-400 bg-red-600 rounded-full w-8 h-8 flex items-center justify-center"
+          onclick="closeShop()"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="shop-grid" id="shop-items-container"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
